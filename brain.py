@@ -26,6 +26,8 @@ class Brain:
     def predict(self, sensor_dict):#Decides the best action based on sensor inputs
         """
         Decides the best action based on sensor inputs.
+
+        Goes through each action the agent has and picks the one with the highest score
         
         :param sensor_dict: Dictionary of what the agent sees ex. {'wall_up': 1, etc..}
         :return: The name of the best action 
@@ -67,6 +69,16 @@ class Brain:
     
 
     def crossover(self, partner):
+        """
+        Combines two brains into a baby brain
+
+        Creates an entirely new brain then iterates over the genes
+        replacing each gene with a 50% chance of either parent 
+        
+        :param partner: The brain getting crossed over aka the spouse
+
+        :returns child: A child brain
+        """
         child = Brain(self.actions, self.features) #initialize child brain(initially completely new brain)
 
 #will replace the child weights with parents weights (making it an actual child of the parents)
@@ -85,6 +97,15 @@ class Brain:
         return child
 
     def clone(self):#if shoun wants to do something with elitism
+        """
+        Creates an exact clone
+
+        Creates an exact clone which is important to see baldwin effect
+        and not alter genes of parent before breeding.
+
+        :returns new_brain: A clone of the original brain        
+    
+        """
         new_brain = Brain(self.actions, self.features)
         new_brain.weights = copy.deepcopy(self.weights) #need to use deepcopy or risk having refrences between objects copied instead of indepedant objects
         return new_brain
@@ -92,8 +113,17 @@ class Brain:
 
     def learn(self, sensors, action, reward, next_sensors, alpha=0.8, gamma=1):
         """
-        Agent can now learn within its lifetime
+        Updates the weights using gradient descent
+        
+
+        :param sensors: The state before the action
+        :param action: The action that was taken
+        :param reward: The reward we got
+        :param next_sensors: The state after the action
+        :param alpha: The learning rate
+        :param gamma: The discount factor for future rewards
         """
+     
         next_action = self.predict(next_sensors) # See what we would do next
         
         next_val = self._get_score(next_sensors, next_action) #calculates the Q(s',a')
@@ -112,7 +142,15 @@ class Brain:
                 self.weights[action][feature] = w + (alpha * error) 
 
     def _get_score(self, sensors, action):
-        """Helper to calculate the raw score for a specific action"""
+        """
+        Calculates the Q value for a specific action in a specific state
+
+        :param sensors: The current state features
+        :param action: The action to evaluate
+
+        :returns score: A float of the calculated score
+        """
+       
         if action is None: return 0
 
         # Start with the Bias
