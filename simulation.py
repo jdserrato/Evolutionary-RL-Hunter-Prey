@@ -1,6 +1,9 @@
 from gridworld import GridWorld
 
 class Simulation:
+    """
+    Manages the simulation loop for the Hunter vs Prey reinforcement learning environment.
+    """
     def __init__(self, hunter_brain, prey_brain):
         self.gw = GridWorld()
         self.hunter_brain = hunter_brain
@@ -10,6 +13,18 @@ class Simulation:
 
 
     def run_game(self, rend, instinct_test, steps = 500):
+        """
+        Runs a single game between the hunter and prey
+
+        It handles the interaction loop between the agents
+        and the environment. 
+        
+        :param rend: A boolean to indicate if rendering of this game 
+                    is to take place
+        :param instinct_test: A boolean to indicate whether learning 
+                                will be enabled(False) or disabled(True)
+        :param steps: The amount of clock ticks the game will have.
+        """
 
         h_sensors, p_sensors = self.gw.reset()
 
