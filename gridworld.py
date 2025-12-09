@@ -12,7 +12,6 @@ class GridWorld:
     def __init__(self, 
                  size=15, 
                  wall_probability=0.4, 
-                 hazard_probability=0, 
                  state_includes_location=False, 
                  state_includes_sensory=True, 
                  randomize_each_trial=False,
@@ -21,21 +20,19 @@ class GridWorld:
         generates a grid world environment
         :param size: side length of the (square) gridworld
         :param wall_probability: probability of a cell being a wall
-        :param hazard_probability: probability of a cell being a hazard
         :param state_includes_location: if True, the state dict contains the agent's x/y coordinates
         :param state_includes_sensory: if True, the state dict contains information about neighboring cells
         :param randomize_each_trial: if True, the gridworld is re-randomized each time .reset() is called, and when the agent reaches the goal.
         """
-        if wall_probability + hazard_probability >= 1.0:
-            raise ValueError('wall_fraction + hazard_fraction must be less than 1.0')
         
         if not state_includes_location and not state_includes_sensory:
             raise ValueError("must use at least one of state_includes_location and state_includes_sensory")
 
         self.wall_probability = wall_probability
-        self.hazard_probability = hazard_probability
         self.randomize_each_trial = randomize_each_trial
         self.size = size
+        self.state_includes_location=state_includes_location 
+        self.state_includes_sensory=state_includes_sensory
         self.feature_list = [
         "wall_up", "wall_down", "wall_left", "wall_right",
         "opponent_up", "opponent_down", "opponent_left", "opponent_right"
@@ -45,27 +42,15 @@ class GridWorld:
             'wall': (0.5, 0.5, 0.5),
         }
 
-        self.state_includes_location=state_includes_location 
-        self.state_includes_sensory=state_includes_sensory
-
+        # Create environment layout
         self.generate_maze()
-        
-        # Randomly chooses start states for hunter and prey
-        x_h = random.randint(0, self.size - 1)
-        y_h = random.randint(0, self.size - 1)
-        x_p = random.randint(0, self.size - 1)
-        y_p = random.randint(0, self.size - 1)
-        
-        while self.grid[x_h,y_h] != None:
-            x_h = random.randint(0, self.size - 1)
-            y_h = random.randint(0, self.size - 1)
-        while self.grid[x_p,y_p] != None:
-            x_p = random.randint(0, self.size - 1)
-            y_p = random.randint(0, self.size - 1)
-
+    
         # Create hunter and prey
-        self.hunter = Player(start_state=(x_h,y_h))
-        self.prey = Player(start_state=(x_p,y_p))
+        self.hunter = Player()
+        self.prey = Player()
+
+        # Randomly chooses start states for hunter and prey
+        self.respawn()
 
         self.h_backtrack_check = None
         self.p_backtrack_check = None
@@ -97,7 +82,7 @@ class GridWorld:
 
     def generate_maze(self):
         """
-        Generates a maze then randomly deletes walls
+        Generates a maze then randomly deletes walls to create the map
         """
         self.grid = np.full((self.size, self.size), 'wall', dtype=object)
 
@@ -122,9 +107,15 @@ class GridWorld:
                     self.grid[row, column] = None
 
     def reset(self) -> tuple:
+        """
+        Initialize sim without needing to feed 1st actions
+        
+        :return: Returns the state features of the agents
+        :rtype: tuple
+        """
         new_h_sensors, new_p_sensors, h_reward, p_reward = self.step('reset', 'reset')
 
-        return new_h_sensors,new_p_sensors #initialize sim without needing to feed 1st actions
+        return new_h_sensors, new_p_sensors
 
     def render(self):
 
@@ -135,8 +126,11 @@ class GridWorld:
         
         plt.cla()
         plt.imshow(img)
+
+        # Renders Hunter and Prey
         plt.text(x=self.hunter.current_coords[1], y=self.hunter.current_coords[0], s='H', horizontalalignment='center', verticalalignment='center', size='xx-large')
         plt.text(x=self.prey.current_coords[1], y=self.prey.current_coords[0], s='P', horizontalalignment='center', verticalalignment='center', size='xx-large')
+
         plt.pause(0.01)
         
 
@@ -145,21 +139,26 @@ class GridWorld:
             """
             Execute one step in the environment.
             Fixes 'Reward Farming' by punishing backtracking and balancing distance rewards.
+
+            :param H_action: Hunter's chosen action
+            :param P_action: Prey's chosen action
+            :return: Returns the state features and the rewards of the agents
+            :rtype: tuple
             """
             
-            # 1. Capture positions BEFORE movement to calculate distance/backtracking
+            # Capture positions BEFORE movement to calculate distance/backtracking
             h_pos_before_move = self.hunter.current_coords
             p_pos_before_move = self.prey.current_coords
             
             prev_dist = abs(h_pos_before_move[0] - p_pos_before_move[0]) + \
                         abs(h_pos_before_move[1] - p_pos_before_move[1])
 
-            # 2. Move agents
+            # Move agents
             if H_action != 'reset':
                 self.hunter.move(self.grid, H_action)
                 self.prey.move(self.grid, P_action)
 
-            # 3. Check for CAPTURE
+            # Check for capture
             if self.hunter.current_coords == self.prey.current_coords:
                 H_reward = 10
                 P_reward = -10
@@ -170,7 +169,7 @@ class GridWorld:
                 self.p_backtrack_check = None
             
             else:
-                # Not a capture - Calculate Movement Rewards
+                # Calculate Movement Rewards
                 curr_dist = abs(self.hunter.current_coords[0] - self.prey.current_coords[0]) + \
                             abs(self.hunter.current_coords[1] - self.prey.current_coords[1])
 
@@ -185,7 +184,6 @@ class GridWorld:
                     H_reward = -0.1
                     P_reward = 0.1
 
-                # --- FIX B: Anti-Oscillation (Backtracking Penalty) ---
                 # If Hunter moved back to the exact tile it was at in the previous turn
                 if self.hunter.current_coords == self.h_backtrack_check:
                     H_reward -= 0.5
@@ -204,7 +202,7 @@ class GridWorld:
             self.hunter.score += H_reward
             self.prey.score += P_reward
 
-            # Update History for next turn (Store where we were BEFORE this move)
+            # Update History for next turn
             self.h_backtrack_check = h_pos_before_move
             self.p_backtrack_check = p_pos_before_move
             
@@ -214,7 +212,7 @@ class GridWorld:
 
 class Player:
     def __init__(self,
-                 start_state,
+                 start_state=(0,0),
                  state_includes_location=False, 
                  state_includes_sensory=True):
         
@@ -231,10 +229,19 @@ class Player:
             'left': np.array([0, -1])
         }
 
-    def get_actions(self, state=None):
+    def get_actions(self):
+        """
+        Returns a list of the available actions.
+        """
         return list(self.directions)
     
     def move(self, grid, action):
+        """
+        Moves the player based on the received action
+        
+        :param grid: Current representation of the map
+        :param action: Action to take
+        """
         size = grid.shape[0]
         new_coords = self.current_coords + self.directions[action]
         if not(new_coords.min() < 0 or new_coords.max() >= size or grid[new_coords[0], new_coords[1]] == 'wall'):
@@ -242,6 +249,12 @@ class Player:
     
     
     def get_current_state(self, grid, opponent_cords):
+        """
+        Docstring for get_current_state
+        
+        :param grid: Current representation of the map
+        :param opponent_cords: Cordinates of the opponent
+        """
         size = grid.shape[0]
         state = {}
         if self.state_includes_location:
@@ -251,20 +264,18 @@ class Player:
         if self.state_includes_sensory:
             for direction, state_delta in self.directions.items():
                 test_pt = state_delta + self.current_coords
-                # ... existing wall check code ...
                 if test_pt.min() < 0 or test_pt.max() >= size or grid[test_pt[0], test_pt[1]] == 'wall':
-                    state['wall_' + direction] = 1
+                    state['wall_' + direction] = 1 # Wall present
                 else:
-                    state['wall_' + direction] = 0 # Explicitly set 0 if no wall
+                    state['wall_' + direction] = 0 # No wall present
 
-        # --- FIX: INVERTED SENSOR LOGIC ---
         dx = opponent_cords[1] - self.current_coords[1]
         dy = opponent_cords[0] - self.current_coords[0]
         
-        # Use Proximity (1 - distance/max), so closer = higher value
+        # Use Proximity
         max_dist = size * 2
         
-        # If dy is negative (opponent is up), strength is based on how CLOSE they are
+        # If dy is negative (opponent is up), strength is based on how close they are
         state['opponent_up'] = (1 - (abs(dy) / max_dist)) if dy < 0 else 0
         state['opponent_down'] = (1 - (abs(dy) / max_dist)) if dy > 0 else 0
         state['opponent_left'] = (1 - (abs(dx) / max_dist)) if dx < 0 else 0
