@@ -7,7 +7,7 @@ class Brain:
         Holds the logic (Function Approximation) and the Genes (Weights).
         
         :param action_list: List of possible actions ex. ['up', 'down', 'left', 'right']
-        :param feature_list: List of sensor names ex. ['wall_up', 'opp_up', etc...])
+        :param feature_list: List of sensor names ex. ['wall_up', 'opp_north', etc...])
         """
         self.actions = action_list
         self.features = feature_list
@@ -44,7 +44,27 @@ class Brain:
                 
         return best_action
 
-   # def mutate(): **TO DO:
+
+    def mutate(self, mutation_rate, mutation_strength):
+        """
+        Mutates the brain's weights by adding Gaussian noise.
+        
+        :param mutation_rate: Probability that a weight gets mutated
+        :param mutation_strength: Standard deviation of Gaussian noise
+        """
+        import numpy as np
+        
+        for action in self.actions:
+            # Mutate bias
+            if random.random() < mutation_rate:
+                self.weights[action]['bias'] += np.random.normal(0, mutation_strength)
+            
+            # Mutate feature weights
+            for feature in self.features:
+                if random.random() < mutation_rate:
+                    self.weights[action][feature] += np.random.normal(0, mutation_strength)
+
+    
 
     def crossover(self, partner):
         child = Brain(self.actions, self.features) #initialize child brain(initially completely new brain)
@@ -70,7 +90,7 @@ class Brain:
         return new_brain
     
 
-    def learn(self, sensors, action, reward, next_sensors, alpha=0.1, gamma=0.95):
+    def learn(self, sensors, action, reward, next_sensors, alpha=0.8, gamma=1):
         """
         Agent can now learn within its lifetime
         """
@@ -92,9 +112,7 @@ class Brain:
                 self.weights[action][feature] = w + (alpha * error) 
 
     def _get_score(self, sensors, action):
-        """
-        Helper to calculate the score for a specific action
-        """
+        """Helper to calculate the raw score for a specific action"""
         if action is None: return 0
 
         # Start with the Bias
@@ -102,6 +120,6 @@ class Brain:
         
         # Add weights for active features
         for feature, value in sensors.items():
-            if value == 1:
-                score += self.weights[action].get(feature, 0.0) #gets the weight for the feature and just incase doesnt have one it will be 0
+            if value != 0:
+                score += self.weights[action].get(feature, 0.0) * value #gets the weight for the feature and just incase doesnt have one it will be 0
         return score
