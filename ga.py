@@ -18,9 +18,22 @@ MUTATION_STRENGTH = 0.5 # Strength of Gaussian noise added during mutation
 
 # --- Main Simulation Loop ---
 
+'''
+Purpose - 
+Runs GA where hunter and prey agents evolve over multiple generations
+It evaluates their performance, selects the best perfermers, breeds new agents through crossover and mutation, 
+and returns the best evolved brains
+
+Parameters -
+gw: The environment containing the hunter and prey setup, action, sets, and features.
+
+Returns - 
+Tuple: (best_hunter_brain, best_prey_brain) -> the top performing hunter and prey agents from the final generation.
+
+'''
 def run_genetic_simulation(gw: 'GridWorld'):
     """
-    Runs 100 generations of genetic algorithm on Hunter and Prey populations.
+    Runs 150 generations of genetic algorithm on Hunter and Prey populations.
     
     Each generation:
     1. Evaluates all individuals via simulation (run_game)
@@ -134,7 +147,18 @@ def run_genetic_simulation(gw: 'GridWorld'):
     # Return the best evolved individuals from the final generation
     return hunter_population[0], prey_population[0]
 
+'''
+Purpose - 
+Creates a line graph showing how instinctual performance(initial skill before learning changes over generations- showing the Baldwin effect)
 
+Parameters -
+hunter_history: Average instinct performance of hunters across generations.
+prey_history: Average instinct performance of prey across generations.
+
+Returns - 
+only displays plot
+
+'''
 def plot_baldwin_effect(hunter_history: List[float], prey_history: List[float]):
     """Plots the initial performance over generations to visualize the Baldwin Effect."""
     
